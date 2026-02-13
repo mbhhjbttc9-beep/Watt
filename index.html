@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Magnetron" />
+  <title>Magnetron Omrekenen</title>
+
+  <style>
+    :root{
+      --bg:#0b0c10; --card:#14161d; --panel:#0f1118; --line:#2a2f44;
+      --muted:#b8bccb; --text:#f5f5f7; --accent:#335dff; --danger:#ff6b6b; --ok:#d7f7d7;
+      --tap:52px;
+      --itemH:46px;
+      --wheelH:230px;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif;}
+    .wrap{max-width:920px;margin:0 auto;padding:16px 14px 26px;}
+    .card{background:var(--card);border:1px solid #232633;border-radius:18px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.25);}
+    h1{font-size:18px;margin:0 0 10px;}
+    .sub{color:var(--muted);font-size:13px;line-height:1.35;margin-bottom:12px;}
+
+    .grid{display:grid;grid-template-columns:1fr;gap:12px;}
+    @media(min-width:820px){ .grid{grid-template-columns:1fr 1fr;} }
+
+    .panel{
+      border:1px solid var(--line);
+      background:var(--panel);
+      border-radius:16px;
+      padding:12px;
+    }
+    .panel h2{
+      font-size:13px;margin:0 0 10px;color:#cfd3e3;font-weight:700;
+      display:flex;align-items:center;justify-content:space-between;gap:10px;
+    }
+    .pill{
+      display:inline-block;padding:4px 10px;border-radius:999px;
+      background:rgba(51,93,255,.16);
+      border:1px solid rgba(51,93,255,.35);
+      color:#cfe0ff;font-size:12px;font-weight:700;white-space:nowrap;
+    }
+
+    /* iOS-like wheel picker */
+    .wheelRow{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start;}
+    .wheelRow.three{grid-template-columns:1fr 1fr 1fr;}
+    .wheelWrap{position:relative;border-radius:16px;border:1px solid var(--line);background:#0b0d14;overflow:hidden;}
+    .wheel{
+      height:var(--wheelH);
+      overflow:auto;
+      scroll-snap-type:y mandatory;
+      -webkit-overflow-scrolling: touch;
+      padding: calc((var(--wheelH) - var(--itemH))/2) 0; /* center the selected item */
+    }
+    .wheel::-webkit-scrollbar{display:none}
+    .item{
+      height:var(--itemH);
+      display:flex;align-items:center;justify-content:center;
+      scroll-snap-align:center;
+      font-size:20px;font-weight:800;
+      color:rgba(245,245,247,.55);
+      user-select:none;
+    }
+    .item.small{font-size:18px}
+    .wheelWrap .highlight{
+      position:absolute;left:10px;right:10px;top:50%;
+      height:var(--itemH);
+      transform:translateY(-50%);
+      border-radius:14px;
+      border:1px solid rgba(255,255,255,.10);
+      background:linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02));
+      pointer-events:none;
+      box-shadow: inset 0 0 0 1px rgba(51,93,255,.18);
+    }
+    .wheelWrap .fadeTop, .wheelWrap .fadeBot{
+      position:absolute;left:0;right:0;height:44px;pointer-events:none;
+      background:linear-gradient(180deg, rgba(11,13,20,1), rgba(11,13,20,0));
+      z-index:2;
+    }
+    .wheelWrap .fadeBot{
+      bottom:0;top:auto;
+      background:linear-gradient(0deg, rgba(11,13,20,1), rgba(11,13,20,0));
+    }
+    .wheelWrap .fadeTop{top:0}
+    .wheelWrap .unit{
+      position:absolute;right:10px;top:10px;
+      font-size:12px;color:var(--muted);
+      padding:4px 8px;border-radius:999px;
+      background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);
+      z-index:3;
+    }
+
+    /* Quantity steppers */
+    .qtyRow{display:grid;grid-template-columns:1fr;gap:10px;}
+    .qtyControl{
+      display:grid;
+      grid-template-columns: 1fr auto auto auto;
+      gap:10px;
+      align-items:center;
+      padding:10px 10px;
+      border-radius:14px;
+      border:1px solid var(--line);
+      background:#0b0d14;
+    }
+    .qtyLabel{font-size:13px;color:#cfd3e3;font-weight:700}
+    .qtyValue{font-size:18px;font-weight:900;justify-self:end;padding-right:4px;min-width:30px;text-align:right}
+    .qtyBtn{
+      width:var(--tap);height:var(--tap);
+      border-radius:14px;border:1px solid var(--line);
+      background:#1b2030;color:var(--text);font-size:18px;font-weight:900;
+      display:flex;align-items:center;justify-content:center;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .qtyBtn:active{transform:translateY(1px)}
+
+    /* Actions */
+    .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+    .btn{
+      height:var(--tap);
+      border-radius:14px;
+      border:1px solid var(--line);
+      background:#1b2030;
+      color:var(--text);
+      font-size:16px;
+      font-weight:900;
+      display:flex;align-items:center;justify-content:center;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .btn.primary{background:var(--accent);border-color:var(--accent)}
+    .btn.ghost{background:transparent}
+    .btn:active{transform:translateY(1px)}
+
+    /* Results */
+    .results{margin-top:12px;}
+    .note{font-size:12px;color:var(--muted);line-height:1.35;margin:10px 2px 0;}
+    table{width:100%;border-collapse:collapse;margin-top:10px;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+    th,td{padding:10px 10px;text-align:left;font-size:14px}
+    th{color:#cfd3e3;background:#0b0d14;border-bottom:1px solid var(--line)}
+    tr{border-bottom:1px solid rgba(42,47,68,.55)}
+    tr:last-child{border-bottom:none}
+    .ok{color:var(--ok);font-weight:800}
+    .bad{color:#ffb4b4;font-weight:800;opacity:.75}
+    .dividerRow td{padding:0;border-bottom:none}
+    .divider{height:2px;background:linear-gradient(90deg, transparent, var(--danger), transparent);margin:6px 0;opacity:.9}
+
+    .hint{
+      margin-top:12px;
+      padding:10px 12px;border-radius:14px;
+      border:1px dashed var(--line);background:rgba(255,255,255,.03);
+      color:#cfd3e3;font-size:13px;line-height:1.35;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>Magnetron omrekenen</h1>
+      <div class="sub">
+        Gebruik de <b>wiel-pickers</b> (zoals een pomodoro/timer app).
+        Je mag <b>nooit hoger</b> gaan dan het wattage op de verpakking.
+        Resultaten worden <b>altijd naar boven afgerond</b> op <b>0:10</b>.
+      </div>
+
+      <div class="grid">
+        <!-- TIME PICKER -->
+        <div class="panel">
+          <h2>
+            Tijd op verpakking
+            <span class="pill">min + sec</span>
+          </h2>
+
+          <div class="wheelRow">
+            <div class="wheelWrap">
+              <div class="unit">min</div>
+              <div class="fadeTop"></div><div class="fadeBot"></div>
+              <div class="highlight"></div>
+              <div class="wheel" id="wheelMin"></div>
+            </div>
+
+            <div class="wheelWrap">
+              <div class="unit">sec</div>
+              <div class="fadeTop"></div><div class="fadeBot"></div>
+              <div class="highlight"></div>
+              <div class="wheel" id="wheelSec"></div>
+            </div>
+          </div>
+
+          <div class="note" id="timeSummary"></div>
+        </div>
+
+        <!-- WATT PICKER -->
+        <div class="panel">
+          <h2>
+            Wattage op verpakking (max)
+            <span class="pill">stap 50W</span>
+          </h2>
+
+          <div class="wheelWrap">
+            <div class="unit">W</div>
+            <div class="fadeTop"></div><div class="fadeBot"></div>
+            <div class="highlight"></div>
+            <div class="wheel" id="wheelWatt"></div>
+          </div>
+
+          <div class="note" id="wattSummary"></div>
+        </div>
+
+        <!-- QUANTITY -->
+        <div class="panel">
+          <h2>Hoeveelheid</h2>
+          <div class="qtyRow">
+            <div class="qtyControl">
+              <div class="qtyLabel">Hoeveel op de verpakking</div>
+              <div class="qtyValue" id="qtyPackDisplay">2</div>
+              <button class="qtyBtn" id="qtyPackMinus" type="button">−</button>
+              <button class="qtyBtn" id="qtyPackPlus" type="button">+</button>
+            </div>
+
+            <div class="qtyControl">
+              <div class="qtyLabel">Hoeveel warm te maken</div>
+              <div class="qtyValue" id="qtyMakeDisplay">1</div>
+              <button class="qtyBtn" id="qtyMakeMinus" type="button">−</button>
+              <button class="qtyBtn" id="qtyMakePlus" type="button">+</button>
+            </div>
+          </div>
+
+          <div class="hint" id="qtyHint"></div>
+        </div>
+
+        <!-- ACTIONS -->
+        <div class="panel">
+          <h2>Acties</h2>
+          <div class="actions">
+            <button class="btn primary" id="calcBtn" type="button">Omrekenen</button>
+            <button class="btn ghost" id="resetBtn" type="button">Reset</button>
+          </div>
+          <div class="note">
+            iPhone: Safari → Deel → <b>Zet op beginscherm</b>.
+          </div>
+        </div>
+      </div>
+
+      <div class="results" id="results"></div>
+    </div>
+  </div>
+
+<script>
+  // ====== CONFIG ======
+  const TARGET_WATTS = [270, 450, 630, 900];
+
+  // Time: minutes 0..59, seconds in 10s steps (0..50)
+  const MIN_MINUTE = 0, MAX_MINUTE = 59;
+  const SEC_OPTIONS = [0,10,20,30,40,50];
+
+  // Watt: 100..1200 step 10W
+  const WATT_MIN = 500, WATT_MAX = 1000, WATT_STEP = 50;
+
+  // Quantity
+  const QTY_MIN = 1, QTY_MAX = 10;
+
+  // UI constants must match CSS
+  const ITEM_H = 46; // px (same as --itemH)
+
+  // ====== STATE ======
+  let state = {
+    minute: 8,
+    second: 0,     // must be in SEC_OPTIONS
+    packW: 800,
+    qtyPack: 2,
+    qtyMake: 1
+  };
+
+  // ====== HELPERS ======
+  const $ = (id) => document.getElementById(id);
+  const clamp = (v,min,max)=>Math.max(min,Math.min(max,v));
+  const roundUpTo10 = (sec)=>Math.ceil(sec/10)*10;
+
+  function formatSeconds(totalSec){
+    const s = Math.max(0, Math.round(totalSec));
+    const m = Math.floor(s/60);
+    const r = s%60;
+    return String(m).padStart(2,"0")+":"+String(r).padStart(2,"0");
+  }
+
+  function buildWheel(el, values, formatter){
+    el.innerHTML = values.map(v => `<div class="item">${formatter ? formatter(v) : v}</div>`).join("");
+  }
+
+  function setWheelToValue(el, values, value){
+    const idx = values.indexOf(value);
+    if (idx < 0) return;
+    el.scrollTo({ top: idx * ITEM_H, behavior: "auto" });
+  }
+
+  function wheelNearestIndex(el, values){
+    const idx = Math.round(el.scrollTop / ITEM_H);
+    return clamp(idx, 0, values.length - 1);
+  }
+
+  function snapWheel(el, values){
+    const idx = wheelNearestIndex(el, values);
+    el.scrollTo({ top: idx * ITEM_H, behavior: "smooth" });
+    return values[idx];
+  }
+
+  function computeBaseSeconds(){
+    return state.minute * 60 + state.second;
+  }
+
+  function computeScaledBaseSeconds(){
+    const base = computeBaseSeconds();
+    const scale = state.qtyMake / state.qtyPack;
+    return base * scale;
+  }
+
+  function computeTimeForTargetW(baseScaledSeconds, packW, targetW){
+    // time2 = time1 * (packW / targetW)
+    return baseScaledSeconds * (packW / targetW);
+  }
+
+  // ====== RENDER HINTS / RESULTS ======
+  function renderHints(){
+    const base = computeBaseSeconds();
+    const scaled = computeScaledBaseSeconds();
+    const scale = state.qtyMake / state.qtyPack;
+
+    $("timeSummary").innerHTML = `Gekozen tijd: <b>${formatSeconds(base)}</b>`;
+    $("wattSummary").innerHTML = `Max wattage: <b>${state.packW}W</b>`;
+
+    const differs = state.qtyMake !== state.qtyPack;
+    $("qtyHint").innerHTML = differs
+      ? `<b>Controleer hoeveelheid:</b> je warmt <b>${state.qtyMake}</b> op terwijl de verpakkingstijd voor <b>${state.qtyPack}</b> is.
+         Tijd wordt geschaald met factor <b>${scale.toFixed(3)}</b> (voor de omrekening).`
+      : `<b>Controleer hoeveelheid:</b> hoeveelheid komt overeen. Volg nog altijd de verpakking-instructies (rusttijd, roeren/omdraaien).`;
+
+    // (optioneel) toon scaled basis (afronding)
+    // Niet in UI “schreeuwerig”, maar wel informatief in results.
+  }
+
+  function renderResults(){
+    const packW = state.packW;
+    const base = computeBaseSeconds();
+    const scale = state.qtyMake / state.qtyPack;
+
+    const scaledBase = base * scale;
+    const scaledBaseRounded = roundUpTo10(scaledBase);
+
+    const watts = [...TARGET_WATTS].sort((a,b)=>a-b);
+    const overMaxIndex = watts.findIndex(w => w > packW);
+    const hasOverMax = overMaxIndex !== -1;
+
+    let html = `
+      <div class="note">
+        Basis: <b>${formatSeconds(base)}</b> op <b>${packW}W</b> ·
+        Geschaalde basis: <b>${formatSeconds(scaledBaseRounded)}</b> (factor ${scale.toFixed(3)}, afgerond ↑ op 0:10)
+      </div>
+      <table>
+        <thead><tr><th>Doel</th><th>Tijd (↑ op 0:10)</th><th>Advies</th></tr></thead>
+        <tbody>
+    `;
+
+    watts.forEach((w, idx) => {
+      if (hasOverMax && idx === overMaxIndex){
+        html += `<tr class="dividerRow"><td colspan="3"><div class="divider"></div></td></tr>`;
+      }
+      let t = computeTimeForTargetW(scaledBase, packW, w);
+      t = roundUpTo10(t);
+
+      const allowed = w <= packW;
+      html += `
+        <tr style="${allowed ? "" : "opacity:.72;"}">
+          <td><b>${w}W</b></td>
+          <td>${formatSeconds(t)}</td>
+          <td class="${allowed ? "ok" : "bad"}">${allowed ? "OK" : "NIET gebruiken (boven max)"}</td>
+        </tr>
+      `;
+    });
+
+    html += `</tbody></table>`;
+    $("results").innerHTML = html;
+  }
+
+  function recalc(){
+    renderHints();
+    renderResults();
+  }
+
+  // ====== INIT WHEELS ======
+  function init(){
+    // Values
+    const minValues = Array.from({length: (MAX_MINUTE - MIN_MINUTE + 1)}, (_,i)=>i+MIN_MINUTE);
+    const secValues = [...SEC_OPTIONS];
+    const wattValues = [];
+    for (let w=WATT_MIN; w<=WATT_MAX; w+=WATT_STEP) wattValues.push(w);
+
+    // Build wheels
+    buildWheel($("wheelMin"), minValues, (v)=>String(v).padStart(2,"0"));
+    buildWheel($("wheelSec"), secValues, (v)=>String(v).padStart(2,"0"));
+    buildWheel($("wheelWatt"), wattValues, (v)=>String(v));
+
+    // Set initial positions
+    setWheelToValue($("wheelMin"), minValues, state.minute);
+    setWheelToValue($("wheelSec"), secValues, state.second);
+    setWheelToValue($("wheelWatt"), wattValues, state.packW);
+
+    // Snap + update on scroll end (debounced)
+    const bindWheel = (el, values, onValue) => {
+      let t = null;
+      const scheduleSnap = () => {
+        if (t) clearTimeout(t);
+        t = setTimeout(() => {
+          const v = snapWheel(el, values);
+          onValue(v);
+          recalc();
+        }, 90);
+      };
+      el.addEventListener("scroll", scheduleSnap, { passive: true });
+
+      // Also snap on touch end quickly
+      el.addEventListener("touchend", () => {
+        const v = snapWheel(el, values);
+        onValue(v);
+        recalc();
+      }, { passive: true });
+    };
+
+    bindWheel($("wheelMin"), minValues, (v)=> state.minute = v);
+    bindWheel($("wheelSec"), secValues, (v)=> state.second = v);
+    bindWheel($("wheelWatt"), wattValues, (v)=> state.packW = v);
+
+    // Qty steppers
+    const setQtyPack = (v)=> state.qtyPack = clamp(Math.round(v), QTY_MIN, QTY_MAX);
+    const setQtyMake = (v)=> state.qtyMake = clamp(Math.round(v), QTY_MIN, QTY_MAX);
+
+    const updateQtyUI = () => {
+      $("qtyPackDisplay").textContent = String(state.qtyPack);
+      $("qtyMakeDisplay").textContent = String(state.qtyMake);
+    };
+
+    $("qtyPackMinus").addEventListener("click", ()=>{ setQtyPack(state.qtyPack-1); updateQtyUI(); recalc(); });
+    $("qtyPackPlus").addEventListener("click",  ()=>{ setQtyPack(state.qtyPack+1); updateQtyUI(); recalc(); });
+    $("qtyMakeMinus").addEventListener("click", ()=>{ setQtyMake(state.qtyMake-1); updateQtyUI(); recalc(); });
+    $("qtyMakePlus").addEventListener("click",  ()=>{ setQtyMake(state.qtyMake+1); updateQtyUI(); recalc(); });
+
+    // Actions
+    $("calcBtn").addEventListener("click", recalc);
+    $("resetBtn").addEventListener("click", ()=>{
+      state = { minute: 8, second: 0, packW: 800, qtyPack: 2, qtyMake: 1 };
+      setWheelToValue($("wheelMin"), minValues, state.minute);
+      setWheelToValue($("wheelSec"), secValues, state.second);
+      setWheelToValue($("wheelWatt"), wattValues, state.packW);
+      updateQtyUI();
+      recalc();
+    });
+
+    // First paint
+    updateQtyUI();
+    recalc();
+  }
+
+  init();
+</script>
+</body>
+</html>
